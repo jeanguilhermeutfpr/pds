@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=spectrogram-explain-1">
+<title>Pipoca PDS – Monitor ao vivo</title>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand-mark" aria-hidden="true">P</div>
+    <div class="brand-copy">
+      <p class="eyebrow">PROCESSAMENTO DIGITAL DE SINAIS</p>
+      <h1>Monitor de estouros</h1>
+      <p class="subtitle">Aquisição pelo microfone, análise em tempo real e evidências do ensaio.</p>
+    </div>
+    <div id="connection" class="connection idle" role="status" aria-live="polite">
+      <span class="connection-dot"></span><span id="connectionText">Pronto</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="toolbar" aria-label="Controles da captura">
+      <button class="main" id="bMic">Iniciar monitoramento</button>
+      <button id="bStop" disabled>Encerrar captura</button>
+      <button id="bAnalyze">Analisar arquivo de áudio</button>
+      <input id="audioFile" type="file" accept=".wav,.flac,.ogg,audio/wav,audio/flac,audio/ogg" hidden>
+      <button id="bSyn">Executar demonstração</button>
+      <button id="bRst">Limpar resultados</button>
+    </section>
+
+    <section id="state" class="live-card">
+      <div class="state-header">
+        <div>
+          <p class="eyebrow">ESTADO DO PREPARO</p>
+          <h2 id="stName">Parado</h2>
+          <p id="stHint" aria-live="assertive" aria-atomic="true">Inicie o microfone ou execute a demonstração.</p>
+          <p class="sound-note">O aviso recomenda desligar o fogo, mas não encerra a captura. Os dados continuam sendo registrados até você encerrar.</p>
+        </div>
+        <span id="liveTag" class="live-tag">AGUARDANDO</span>
+      </div>
+      <div class="stats">
+        <article class="metric"><span>Estouros</span><strong id="vN">–</strong><small>Detector adaptativo</small></article>
+        <article class="metric"><span>Taxa atual</span><strong id="vR">–</strong><small>Eventos por segundo · janela de 5 s</small></article>
+        <article class="metric"><span>Intervalo médio</span><strong id="vI">–</strong><small>Últimos 5 intervalos</small></article>
+        <article class="metric"><span>Taxa / pico</span><strong id="vF">–</strong><small>Relação com o pico do ensaio</small></article>
+        <article class="metric"><span>Tempo de captura</span><strong id="vT">–</strong><small>Tempo processado pelo servidor</small></article>
+      </div>
+    </section>
+
+    <section class="charts-grid" aria-label="Visualizações do sinal">
+      <fieldset class="panel">
+        <legend>Sinal e detecções</legend>
+        <canvas id="tl"></canvas>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--ink)"></i>Energia</span>
+          <span><i class="sw" style="background:var(--cmp)"></i>Limiar adaptativo</span>
+          <span><i class="sw" style="background:var(--pop)"></i>Detector adaptativo</span>
+          <span><i class="sw" style="background:var(--bad)"></i>Limiar fixo</span>
+          <span><i class="sw" style="background:var(--ok)"></i>Gabarito</span>
+        </div>
+      </fieldset>
+      <fieldset class="panel">
+        <legend>Eventos por janela de 5 segundos</legend>
+        <canvas id="bars" class="sm"></canvas>
+        <p class="panel-note">A linha vermelha marca quando o critério recomendou desligar.</p>
+      </fieldset>
+    </section>
+
+    <section class="spectrogram-section" aria-label="Análise espectral">
+      <fieldset class="panel spectrogram-panel">
+        <legend>Espectrograma do áudio filtrado</legend>
+        <canvas id="spectrogram" role="img" aria-label="Energia do áudio por frequência e tempo"></canvas>
+        <p class="panel-note">Eixo horizontal: tempo. Eixo vertical: frequência até 8 kHz ou Nyquist. Cores mais quentes indicam maior magnitude espectral; as linhas ciano marcam eventos adaptativos.</p>
+      </fieldset>
+    </section>
+
+    <section class="details-grid">
+      <fieldset class="panel">
+        <legend>Configuração do detector</legend>
+        <div class="sl" id="sl"></div>
+        <p class="panel-note">No ensaio sintético, alterar parâmetros reprocessa o sinal. Na captura, os novos valores entram no próximo bloco. Reduzir o salto mínimo aumenta a sensibilidade, mas pode gerar mais falsos alarmes; valide com um gabarito real.</p>
+      </fieldset>
+
+      <fieldset class="panel validation-panel">
+        <legend>Aquisição, latência e validação</legend>
+        <p id="acq" class="acq-summary">Sem aquisição ainda.</p>
+        <div class="annotation-tools">
+          <button id="bWav" disabled>Baixar áudio WAV</button>
+          <button id="bTemplate" disabled>Baixar modelo do gabarito</button>
+          <button id="bTruth" disabled>Importar gabarito CSV</button>
+          <input id="truthFile" type="file" accept=".csv,text/csv" hidden>
+        </div>
+        <p class="panel-note">A captura pelo microfone é baixada como WAV quando você encerra. Também é possível enviar WAV, FLAC ou OGG para análise. Os arquivos são processados pelo servidor, mas não ficam armazenados nele. O gabarito precisa ser uma referência independente anotada na coluna t_s.</p>
+        <div class="tblwrap">
+          <table>
+            <thead><tr><th>Detector</th><th>Detectados</th><th>VP</th><th>FP</th><th>FN</th><th>Precisão</th><th>Revocação</th><th>F1</th></tr></thead>
+            <tbody id="ev"></tbody>
+          </table>
+        </div>
+        <p class="panel-note">Métricas comparativas exigem gabarito anotado; cada detecção corresponde a no máximo um estouro de referência dentro da tolerância de 40 ms. A recomendação não substitui a supervisão da panela.</p>
+        <section class="structured-report" aria-labelledby="reportTitle">
+          <h3 id="reportTitle">Dados do ensaio organizados</h3>
+          <div id="reportSummary" class="report-cards"></div>
+          <p id="reportNote" class="panel-note report-note">Execute o demo ou encerre uma captura para organizar os dados do ensaio.</p>
+          <div class="tblwrap structured-table-wrap">
+            <table class="structured-table">
+              <thead><tr><th>#</th><th>Série</th><th>Tempo decorrido</th><th>Instante (s)</th><th>Medida observada</th><th>Limiar</th><th>Margem</th></tr></thead>
+              <tbody id="reportEvents"></tbody>
+            </table>
+          </div>
+          <p class="panel-note">Energia adaptativa: detecta quando a energia em dB supera o limiar adaptativo. Limiar fixo: detecta quando o pico de amplitude supera o valor configurado. A margem mostra quanto a medida ultrapassou esse limiar; o gabarito é uma anotação independente.</p>
+        </section>
+        <details><summary>Relatório completo e instantes dos estouros (CSV)</summary><textarea id="csv" readonly></textarea><button id="bCsv" disabled>Exportar CSV</button></details>
+      </fieldset>
+    </section>
+  </main>
+
+  <footer class="statusbar"><span class="status-led"></span><p id="msg" role="status" aria-live="polite">Pronto para iniciar.</p></footer>
+</div>
+<script src="app.js?v=spectrogram-explain-1"></script>
+</body>
+</html>
