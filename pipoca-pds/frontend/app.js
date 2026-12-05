@@ -1,10 +1,7 @@
 // Frontend: captura/entrada de áudio, comunicação com a API e visualização. Todo o PDS roda no back-end.
 const $ = s => document.querySelector(s), fmt = (v, d = 1) => Number(v).toFixed(d).replace('.', ',');
 const P = { k: 6, min_jump_db: 3, amp_thr: 0.12, refractory_ms: 20, t_int: 2, arm_events: 8, arm_peak: 0.6, win_s: 5, hp_fc: 800 };
-let noise = 0.03;
-const DEFS = [['k', 'Sensibilidade k (MADs acima da mediana)', 2, 15, 0.5], ['min_jump_db', 'Salto mínimo (dB)', 2, 20, 0.5],
-  ['amp_thr', 'Limiar fixo de amplitude', 0.02, 0.8, 0.01], ['t_int', 'Intervalo limite para desligar (s)', 1, 6, 0.1],
-  ['refractory_ms', 'Período refratário (ms)', 20, 150, 5], ['noise', 'Ruído de fundo do demo', 0.005, 0.15, 0.005]];
+const noise = 0.03;
 const NAME = { esperando: 'Escutando', aquecendo: 'Aquecendo', pico: 'Pico', diminuindo: 'Diminuindo', desligar: 'Desligue agora' };
 const HINT = { esperando: 'Aguardando estouros válidos; o critério de desligamento ainda não está armado.', aquecendo: 'Estouros começando: são necessários 8 eventos e pico de taxa de 0,6/s para armar o critério.', pico: 'Taxa perto do máximo.', diminuindo: 'A taxa está caindo.', desligar: 'Sem novo estouro dentro do intervalo limite: desligue o fogo.' };
 let V = null;                 // visão atual (ao vivo ou relatório do servidor)
@@ -601,16 +598,6 @@ function drawBars() {
 }
 
 // ---- controles ----
-let deb = null;
-$('#sl').innerHTML = DEFS.map(([k, l, mn, mx, st]) => { const v = k === 'noise' ? noise : P[k];
-  return '<label>' + l + ': <b id="o_' + k + '">' + fmt(v, st < 0.1 ? 3 : 1) + '</b><input type="range" id="r_' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '"></label>'; }).join('');
-DEFS.forEach(([k, , , , st]) => $('#r_' + k).addEventListener('input', e => {
-  const v = +e.target.value; if (k === 'noise') noise = v; else P[k] = v; $('#o_' + k).textContent = fmt(v, st < 0.1 ? 3 : 1);
-  if (V && V.mode === 'live' && ws && ws.readyState === 1 && k !== 'noise') {
-    V.params = { ...V.params, [k]: v };
-    ws.send(JSON.stringify({ type: 'params', params: P }));
-  } else if (src) { clearTimeout(deb); deb = setTimeout(runSynth, 300); }
-}));
 $('#bMic').onclick = startLive;
 $('#bStop').onclick = () => {
   const wasLive = V && V.mode === 'live'; stopLive();
